@@ -435,6 +435,12 @@
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
 }
 
+/* A folder being dragged onto another folder. */
+.ge-folder-button.ge-dragging,
+.ge-explorer-folder-header.ge-dragging {
+    opacity: 0.5;
+}
+
 .ge-folder-item.ge-dragover {
     border: 2px dashed var(--interactive-accent);
     transform: scale(1.05);

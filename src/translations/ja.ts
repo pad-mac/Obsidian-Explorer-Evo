@@ -34,6 +34,8 @@ export default {
     'search_media_files': 'メディアファイルを検索',
     'search_include_subfolders': 'サブフォルダーを含める',
     'zotero_library': 'Zotero ライブラリ',
+    'folder_already_exists': '同じ名前のフォルダーが既にあります',
+    'failed_to_move_folder': 'フォルダーの移動に失敗しました',
     'cancel': 'キャンセル',
     'new_note': '新規ノート',
     'new_folder': '新規フォルダ',

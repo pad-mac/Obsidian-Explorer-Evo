@@ -34,6 +34,8 @@ export default {
     'search_media_files': '미디어 파일 검색',
     'search_include_subfolders': '하위 폴더 포함',
     'zotero_library': 'Zotero 라이브러리',
+    'folder_already_exists': '같은 이름의 폴더가 이미 있습니다',
+    'failed_to_move_folder': '폴더를 이동하지 못했습니다',
     'cancel': '취소',
     'new_note': '새 노트',
     'new_folder': '새 폴더',

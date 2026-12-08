@@ -34,6 +34,8 @@ export default {
     'search_media_files': 'Шукати медіафайли',
     'search_include_subfolders': 'Включно з підтеками',
     'zotero_library': 'Бібліотека Zotero',
+    'folder_already_exists': 'Тека з такою назвою вже існує',
+    'failed_to_move_folder': 'Не вдалося перемістити теку',
     'cancel': 'Скасувати',
     'new_note': 'Нова нотатка',
     'new_folder': 'Нова папка',

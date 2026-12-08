@@ -34,6 +34,8 @@ export default {
     'search_media_files': 'Search media files',
     'search_include_subfolders': 'Include subfolders',
     'zotero_library': 'Zotero library',
+    'folder_already_exists': 'A folder with that name is already there',
+    'failed_to_move_folder': 'Failed to move folder',
     'cancel': 'Cancel',
     'new_note': 'New note',
     'new_folder': 'New folder',

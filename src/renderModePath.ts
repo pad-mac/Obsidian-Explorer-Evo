@@ -8,6 +8,7 @@ import { showFolderMoveModal } from './modal/folderMoveModal';
 import { CustomModeModal } from './modal/customModeModal';
 import { showSearchModal } from './modal/searchModal';
 import { t } from './translations';
+import { handleFolderDragOver, handleFolderDrop } from './utils/folderDrag';
 import { addBookmarkFolderMenuItem } from './utils/bookmarkFolder';
 interface SearchLeaf {
     view?: {
@@ -368,6 +369,7 @@ export function renderModePath(gridView: GridView) {
                     if (!path.isLast && Platform.isDesktop) {
                         // 為路徑元素添加拖曳目標功能
                         el.addEventListener('dragover', (event) => {
+                            if (handleFolderDragOver(event, el, path.path)) return;
                             event.preventDefault();
                             event.dataTransfer!.dropEffect = 'move';
                             el.addClass('ge-dragover');
@@ -378,6 +380,7 @@ export function renderModePath(gridView: GridView) {
                         });
 
                         el.addEventListener('drop', (event) => {
+                            if (handleFolderDrop(gridView.app, event, el, path.path)) return;
                             void (async () => {
                                 event.preventDefault();
                                 el.removeClass('ge-dragover');

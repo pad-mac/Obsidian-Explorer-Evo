@@ -34,6 +34,8 @@ export default {
     'search_media_files': '搜索媒体文件',
     'search_include_subfolders': '包含子文件夹',
     'zotero_library': 'Zotero 文献库',
+    'folder_already_exists': '该位置已有同名文件夹',
+    'failed_to_move_folder': '移动文件夹失败',
     'cancel': '取消',
     'new_note': '新建笔记',
     'new_folder': '新建文件夹',

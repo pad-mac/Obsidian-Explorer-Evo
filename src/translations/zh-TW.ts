@@ -34,6 +34,8 @@ export default {
     'search_media_files': '搜尋媒體檔案',
     'search_include_subfolders': '包含子資料夾',
     'zotero_library': 'Zotero 文獻庫',
+    'folder_already_exists': '該位置已有同名資料夾',
+    'failed_to_move_folder': '移動資料夾失敗',
     'cancel': '取消',
     'new_note': '新增筆記',
     'new_folder': '新增資料夾',

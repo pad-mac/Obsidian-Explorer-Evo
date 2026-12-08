@@ -10,6 +10,7 @@ import { showFolderRenameModal } from './modal/folderRenameModal';
 import { ShortcutSelectionModal } from './modal/shortcutSelectionModal';
 import { t } from './translations';
 import { BOOKMARK_DRAG_MIME } from './utils/bookmarkUtils';
+import { isFolderDrag, makeFolderDraggable, handleFolderDragOver, handleFolderDrop } from './utils/folderDrag';
 import { addBookmarkFolderMenuItem } from './utils/bookmarkFolder';
 
 interface AppWithShowInFolder {
@@ -32,6 +33,8 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
                     }
                     // Reordering bookmarks in the root home never moves files.
                     if (event.dataTransfer?.types.includes(BOOKMARK_DRAG_MIME)) return;
+                    // A folder dropped on the folder it is already in: nothing to do.
+                    if (isFolderDrag(event)) return;
                     // 防止預設行為以允許放置
                 event.preventDefault();
                     // 設定拖曳效果為移動
@@ -56,7 +59,7 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
                             return;
                         }
                         // Reordering bookmarks in the root home never moves files.
-                        if (event.dataTransfer?.types.includes(BOOKMARK_DRAG_MIME)) {
+                        if (event.dataTransfer?.types.includes(BOOKMARK_DRAG_MIME) || isFolderDrag(event)) {
                             container.removeClass('ge-dragover');
                             return;
                         }
@@ -204,6 +207,7 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
 
                     // 設置資料夾路徑屬性，用於拖曳功能
                     folderEl.dataset.folderPath = folder.path;
+                    makeFolderDraggable(folderEl, folder);
 
                     // 'show' 模式下，文字和按鈕放在 'ge-content-area' 中，以保持原本的 Grid 排版
                     const parentContainer = isCompact ? folderEl : folderEl.createDiv('ge-content-area');
@@ -494,6 +498,7 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
         const folderItems = gridView.containerEl.querySelectorAll<HTMLElement>('.ge-folder-item, .ge-folder-button');
         folderItems.forEach(folderItem => {
             folderItem.addEventListener('dragover', (event) => {
+                if (handleFolderDragOver(event, folderItem, folderItem.dataset.folderPath ?? '')) return;
                 // 防止預設行為以允許放置
                 event.preventDefault();
                 // 設定拖曳效果為移動
@@ -508,6 +513,7 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
             });
 
             folderItem.addEventListener('drop', (event) => {
+                if (handleFolderDrop(gridView.app, event, folderItem, folderItem.dataset.folderPath ?? '')) return;
                 void (async () => {
                     // 防止預設行為
                     event.preventDefault();

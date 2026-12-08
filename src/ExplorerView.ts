@@ -12,6 +12,7 @@ import { MediaModal } from './modal/mediaModal';
 import { ShortcutSelectionModal } from './modal/shortcutSelectionModal';
 import { FloatingAudioPlayer } from './FloatingAudioPlayer';
 import { t } from './translations';
+import { makeFolderDraggable, handleFolderDragOver, handleFolderDrop } from './utils/folderDrag';
 import { addBookmarkFolderMenuItem } from './utils/bookmarkFolder';
 import { CustomMode, GallerySettings } from './settings';
 
@@ -1020,6 +1021,7 @@ export class ExplorerView extends ItemView {
         this.setupFolderIcon(folder, name, toggle, expanded, icon);
         this.highlightActiveFolder(folder, header);
         this.attachDropTarget(header, folder.path);
+        makeFolderDraggable(header, folder);
 
         // 如果資料夾沒有可見的子目錄，添加 ge-no-children 類別
         if (!this.hasVisibleChildren(folder)) {
@@ -2179,9 +2181,13 @@ export class ExplorerView extends ItemView {
 
         headerEl.dataset.folderPath = folderPath;
 
-        headerEl.addEventListener('dragover', this.handleDragOver.bind(this));
+        headerEl.addEventListener('dragover', (event) => {
+            if (handleFolderDragOver(event, headerEl, folderPath)) return;
+            this.handleDragOver(event);
+        });
         headerEl.addEventListener('dragleave', this.handleDragLeave.bind(this));
         headerEl.addEventListener('drop', (event) => {
+            if (handleFolderDrop(this.app, event, headerEl, folderPath)) return;
             void this.handleDrop(folderPath, event);
         });
     }
