@@ -32,6 +32,8 @@ export default {
     'search_current_location_only': 'Search current location only',
     'search_files_name_only': 'Search files name only',
     'search_media_files': 'Search media files',
+    'search_include_subfolders': 'Include subfolders',
+    'zotero_library': 'Zotero library',
     'cancel': 'Cancel',
     'new_note': 'New note',
     'new_folder': 'New folder',

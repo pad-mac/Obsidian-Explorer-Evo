@@ -32,6 +32,8 @@ export default {
     'search_current_location_only': 'Искать только в текущем расположении',
     'search_files_name_only': 'Искать только в названии файлов',
     'search_media_files': 'Искать медиафайлы',
+    'search_include_subfolders': 'Включая подпапки',
+    'zotero_library': 'Библиотека Zotero',
     'cancel': 'Отмена',
     'new_note': 'Новая заметка',
     'new_folder': 'Новая папка',

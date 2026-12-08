@@ -32,6 +32,8 @@ export default {
     'search_current_location_only': '仅搜索当前位置',
     'search_files_name_only': '仅搜索文件名',
     'search_media_files': '搜索媒体文件',
+    'search_include_subfolders': '包含子文件夹',
+    'zotero_library': 'Zotero 文献库',
     'cancel': '取消',
     'new_note': '新建笔记',
     'new_folder': '新建文件夹',

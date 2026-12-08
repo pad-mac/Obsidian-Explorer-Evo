@@ -32,6 +32,8 @@ export default {
     'search_current_location_only': '現在の場所のみ検索',
     'search_files_name_only': 'ファイル名のみ検索',
     'search_media_files': 'メディアファイルを検索',
+    'search_include_subfolders': 'サブフォルダーを含める',
+    'zotero_library': 'Zotero ライブラリ',
     'cancel': 'キャンセル',
     'new_note': '新規ノート',
     'new_folder': '新規フォルダ',

@@ -22,6 +22,14 @@ export async function renderFiles(gridView: GridView, container: HTMLElement) {
             allFiles = gridView.app.vault.getFiles().filter(file => 
                 isDocumentFile(file) || (isMediaFile(file) && gridView.searchMediaFiles)
             );
+        } else if (gridView.sourceMode === 'folder' && gridView.searchIncludeSubfolders) {
+            // Current folder and everything below it.
+            const base = gridView.sourcePath && gridView.sourcePath !== '/' ? `${gridView.sourcePath}/` : '';
+            const allowMedia = gridView.plugin.settings.showMediaFiles && gridView.searchMediaFiles;
+            allFiles = gridView.app.vault.getFiles().filter(file =>
+                (base === '' || file.path.startsWith(base)) &&
+                (isDocumentFile(file) || (allowMedia && isMediaFile(file)))
+            );
         } else {
             // 當前位置檔案
             allFiles = await getFiles(gridView, gridView.searchMediaFiles);

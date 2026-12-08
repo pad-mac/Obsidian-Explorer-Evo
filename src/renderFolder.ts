@@ -2,13 +2,14 @@ import { TFolder, TFile, normalizePath, Platform, setIcon, setTooltip, Menu, par
 import { GridView } from './GridView';
 import { isFolderIgnored } from './utils/fileUtils';
 import { extractObsidianPathsFromDT } from './utils/dragUtils';
-import { createNewNote, createNewFolder, createNewCanvas, createNewBase, createNewKanban, createNewGantt, isCommunityPluginEnabled, createShortcut } from './utils/createItemUtils';
+import { createNewNote, createNewFolder, createNewCanvas, createNewBase, createNewKanban, createNewGantt, isCommunityPluginEnabled, isKanbanPluginEnabled, createShortcut } from './utils/createItemUtils';
 import { isHexColor, hexToRgba } from './utils/colorUtils';
 import { showFolderNoteSettingsModal } from './modal/folderNoteSettingsModal';
 import { showFolderMoveModal } from './modal/folderMoveModal';
 import { showFolderRenameModal } from './modal/folderRenameModal';
 import { ShortcutSelectionModal } from './modal/shortcutSelectionModal';
 import { t } from './translations';
+import { BOOKMARK_DRAG_MIME } from './utils/bookmarkUtils';
 import { addBookmarkFolderMenuItem } from './utils/bookmarkFolder';
 
 interface AppWithShowInFolder {
@@ -29,6 +30,8 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
                     if ((event.target as HTMLElement).closest('.ge-folder-item, .ge-folder-button')) {
                         return;
                     }
+                    // Reordering bookmarks in the root home never moves files.
+                    if (event.dataTransfer?.types.includes(BOOKMARK_DRAG_MIME)) return;
                     // 防止預設行為以允許放置
                 event.preventDefault();
                     // 設定拖曳效果為移動
@@ -50,6 +53,11 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
                     void (async () => {
                         // 如果拖曳目標是資料夾項目，則不處理
                         if ((event.target as HTMLElement).closest('.ge-folder-item, .ge-folder-button')) {
+                            return;
+                        }
+                        // Reordering bookmarks in the root home never moves files.
+                        if (event.dataTransfer?.types.includes(BOOKMARK_DRAG_MIME)) {
+                            container.removeClass('ge-dragover');
                             return;
                         }
 
@@ -323,7 +331,7 @@ export async function renderFolder(gridView: GridView, container: HTMLElement) {
                                     void createNewBase(gridView.app, folder.path, gridView.plugin.settings.newItemNamePattern);
                                 });
                         });
-                        if (isCommunityPluginEnabled(gridView.app, ['obsidian-kanban', 'obsidian-kanban-am'], ['Kanban', 'Kanban AM'])) {
+                        if (isKanbanPluginEnabled(gridView.app)) {
                             menu.addItem((item) => {
                                 item.setTitle(t('new_kanban'))
                                     .setIcon('columns-3')

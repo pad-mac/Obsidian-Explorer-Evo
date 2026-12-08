@@ -127,7 +127,7 @@ export const DEFAULT_SETTINGS: GallerySettings = {
     defaultOpenLocation: 'tab', // Native-navigation fork: Grid Explorer is a main-area tab view.
     reuseExistingLeaf: false, // Native-navigation fork: never jump to a different Grid Explorer leaf.
     showBookmarksMode: true, // 預設顯示書籤模式
-    useBookmarksInRoot: false, // 可選：根目錄資料夾下方顯示原生書籤樹
+    useBookmarksInRoot: true, // Forced on in loadSettings(): the root is always the bookmark home
     minimizeBookmarksInRoot: false, // 可選：書籤根目錄固定使用最小化卡片模式
     collapsedRootBookmarkGroups: [], // 根目錄書籤群組的收合狀態
     showSearchMode: true, // 預設顯示搜尋結果模式
@@ -551,11 +551,6 @@ export class GridExplorerSettingTab extends PluginSettingTab {
         // 📑 書籤模式
         createDisplayModeItem('📑', t('show_bookmarks_mode'), this.plugin.settings.showBookmarksMode, (checked) => {
             this.plugin.settings.showBookmarksMode = checked;
-            void this.plugin.saveSettings();
-        });
-
-        createDisplayModeItem('📌', t('use_bookmarks_in_root'), this.plugin.settings.useBookmarksInRoot, (checked) => {
-            this.plugin.settings.useBookmarksInRoot = checked;
             void this.plugin.saveSettings();
         });
 

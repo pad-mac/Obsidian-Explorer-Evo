@@ -32,6 +32,8 @@ export default {
     'search_current_location_only': '僅搜尋目前位置',
     'search_files_name_only': '僅搜尋檔名',
     'search_media_files': '搜尋媒體檔案',
+    'search_include_subfolders': '包含子資料夾',
+    'zotero_library': 'Zotero 文獻庫',
     'cancel': '取消',
     'new_note': '新增筆記',
     'new_folder': '新增資料夾',

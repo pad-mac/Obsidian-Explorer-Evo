@@ -18,11 +18,14 @@ export class SearchModal extends Modal {
     gridView: GridView;
     defaultQuery: string;
     buttonElement: HTMLElement;
-    constructor(app: App, gridView: GridView, defaultQuery: string, buttonElement: HTMLElement) {
+    /** Opened from the header search button: always start with "current location only" ticked. */
+    preselectCurrentLocation: boolean;
+    constructor(app: App, gridView: GridView, defaultQuery: string, buttonElement: HTMLElement, preselectCurrentLocation = false) {
         super(app);
         this.gridView = gridView;
         this.defaultQuery = defaultQuery;
         this.buttonElement = buttonElement;
+        this.preselectCurrentLocation = preselectCurrentLocation;
     }
 
     onOpen() {
@@ -193,7 +196,7 @@ export class SearchModal extends Modal {
             type: 'checkbox',
             cls: 'ge-search-scope-checkbox'
         });
-        searchScopeCheckbox.checked = this.gridView.searchCurrentLocationOnly;
+        searchScopeCheckbox.checked = this.preselectCurrentLocation || this.gridView.searchCurrentLocationOnly;
         searchScopeContainer.createSpan({
             text: t('search_current_location_only'),
             cls: 'ge-search-scope-label'
@@ -202,6 +205,28 @@ export class SearchModal extends Modal {
         if (this.gridView.sourceMode === 'random-note') {
             setHidden(searchScopeContainer, true);
             searchScopeCheckbox.checked = false;
+        }
+
+        // Folder searches can reach into subfolders; only meaningful with "current location only".
+        const searchSubfoldersContainer = searchOptionsContainer.createDiv('ge-search-subfolders-container');
+        const searchSubfoldersCheckbox = searchSubfoldersContainer.createEl('input', {
+            type: 'checkbox',
+            cls: 'ge-search-subfolders-checkbox'
+        });
+        searchSubfoldersCheckbox.checked = this.gridView.searchIncludeSubfolders;
+        searchSubfoldersContainer.createSpan({
+            text: t('search_include_subfolders'),
+            cls: 'ge-search-subfolders-label'
+        });
+        const syncSubfolderOption = () => {
+            searchSubfoldersCheckbox.disabled = !searchScopeCheckbox.checked;
+            searchSubfoldersContainer.toggleClass('is-disabled', !searchScopeCheckbox.checked);
+        };
+        syncSubfolderOption();
+        searchScopeCheckbox.addEventListener('change', syncSubfolderOption);
+        if (this.gridView.sourceMode !== 'folder') {
+            setHidden(searchSubfoldersContainer, true);
+            searchSubfoldersCheckbox.checked = false;
         }
 
         // 創建只搜尋檔案名稱設定
@@ -234,7 +259,7 @@ export class SearchModal extends Modal {
             this.gridView.searchMediaFiles = false;
         }
 
-        const optionsList = [searchScopeContainer, searchNameContainer, searchMediaFilesContainer];
+        const optionsList = [searchScopeContainer, searchSubfoldersContainer, searchNameContainer, searchMediaFilesContainer];
 
         // 監聽輸入框變化來控制清空按鈕的顯示並更新標籤建議
         let isComposing = false;
@@ -379,6 +404,12 @@ export class SearchModal extends Modal {
         searchScopeContainer.addEventListener('click', (e) => {
             if (e.target !== searchScopeCheckbox) {
                 searchScopeCheckbox.checked = !searchScopeCheckbox.checked;
+                syncSubfolderOption();
+            }
+        });
+        searchSubfoldersContainer.addEventListener('click', (e) => {
+            if (e.target !== searchSubfoldersCheckbox && !searchSubfoldersCheckbox.disabled) {
+                searchSubfoldersCheckbox.checked = !searchSubfoldersCheckbox.checked;
             }
         });
         searchNameContainer.addEventListener('click', (e) => {
@@ -507,6 +538,8 @@ export class SearchModal extends Modal {
                 searchScopeCheckbox.checked,
                 searchNameCheckbox.checked,
                 searchMediaFilesCheckbox.checked,
+                undefined,
+                searchScopeCheckbox.checked && searchSubfoldersCheckbox.checked,
             );
             this.close();
         };
@@ -575,6 +608,6 @@ export class SearchModal extends Modal {
 }
 
 // 顯示搜尋 popup
-export function showSearchModal(app: App, gridView: GridView, defaultQuery: string, buttonElement: HTMLElement) {
-    new SearchModal(app, gridView, defaultQuery, buttonElement).open();
+export function showSearchModal(app: App, gridView: GridView, defaultQuery: string, buttonElement: HTMLElement, preselectCurrentLocation = false) {
+    new SearchModal(app, gridView, defaultQuery, buttonElement, preselectCurrentLocation).open();
 }

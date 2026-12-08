@@ -1,4 +1,4 @@
-import { App, TFile, Notice } from 'obsidian';
+import { App, TFile, Notice, WorkspaceLeaf } from 'obsidian';
 import { showNameInputModal } from '../modal/folderRenameModal';
 import { t } from '../translations';
 
@@ -11,6 +11,10 @@ interface ShortcutFrontmatter {
 }
 
 const DEFAULT_NEW_ITEM_NAME_PATTERN = 'YYYY-MM-DD_HH-mm';
+
+/** Kanban plugins whose `newKanban(folder)` Grid Explorer can call; Kanban Vitro is pad-mac/Kanban-Evo. */
+const KANBAN_PLUGIN_IDS = ['kanban-vitro', 'obsidian-kanban', 'obsidian-kanban-am'];
+const KANBAN_PLUGIN_NAMES = ['Kanban Vitro', 'Kanban', 'Kanban AM'];
 
 interface AppWithCommunityPlugins {
     plugins?: {
@@ -50,6 +54,10 @@ export function isCommunityPluginEnabled(app: App, ids: string[], names: string[
     }
 
     return false;
+}
+
+export function isKanbanPluginEnabled(app: App): boolean {
+    return isCommunityPluginEnabled(app, KANBAN_PLUGIN_IDS, KANBAN_PLUGIN_NAMES);
 }
 
 function findEnabledCommunityPluginId(app: App, ids: string[], names: string[] = []): string | null {
@@ -145,6 +153,66 @@ function getUniqueNewItemPath(app: App, folderPath: string, extension: string, n
     return candidatePath;
 }
 
+interface ViewWithEditableTitle {
+    file?: TFile | null;
+    titleEl?: HTMLElement;
+    setEphemeralState?: (state: unknown) => void;
+}
+
+function findLeafShowing(app: App, file: TFile): WorkspaceLeaf | null {
+    const active = app.workspace.getMostRecentLeaf();
+    if ((active?.view as ViewWithEditableTitle | undefined)?.file?.path === file.path) return active;
+    let found: WorkspaceLeaf | null = null;
+    app.workspace.iterateAllLeaves(leaf => {
+        if (!found && (leaf.view as ViewWithEditableTitle).file?.path === file.path) found = leaf;
+    });
+    return found;
+}
+
+function selectAllText(el: HTMLElement) {
+    el.focus();
+    const selection = el.ownerDocument.getSelection();
+    if (!selection) return;
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    selection.removeAllRanges();
+    selection.addRange(range);
+}
+
+/**
+ * Put a freshly created file's name into edit mode in the tab's title bar
+ * (the view header title), with the generated date-time name selected, so it
+ * can be typed over or kept with Enter / Escape.
+ */
+export function startTitleRename(app: App, file: TFile) {
+    let attempts = 0;
+    const tryFocus = () => {
+        const view = findLeafShowing(app, file)?.view as ViewWithEditableTitle | undefined;
+        const titleEl = view?.titleEl;
+        if (titleEl?.isConnected && titleEl.isContentEditable) {
+            selectAllText(titleEl);
+            // The editor of a just-opened note can take focus a moment later: take it back once.
+            window.setTimeout(() => {
+                if (titleEl.isConnected && titleEl.ownerDocument.activeElement !== titleEl) selectAllText(titleEl);
+            }, 150);
+            return;
+        }
+        if (++attempts < 30) {
+            window.setTimeout(tryFocus, 50);
+        } else {
+            // No editable header title (an unusual view): fall back to Obsidian's own rename.
+            view?.setEphemeralState?.({ rename: 'all' });
+        }
+    };
+    window.setTimeout(tryFocus, 50);
+}
+
+/** Open a newly created file in the current leaf and start renaming it in the title bar. */
+async function openNewFileForRename(app: App, file: TFile) {
+    await app.workspace.getLeaf().openFile(file, { active: true });
+    startTitleRename(app, file);
+}
+
 /**
  * 創建新筆記的共用函數
  * @param app Obsidian App 實例
@@ -155,7 +223,7 @@ export async function createNewNote(app: App, folderPath: string, namePattern?: 
 
     try {
         const newFile = await app.vault.create(newFilePath, '');
-        await app.workspace.getLeaf().openFile(newFile);
+        await openNewFileForRename(app, newFile);
     } catch (error) {
         console.error('An error occurred while creating a new note:', error);
     }
@@ -215,7 +283,7 @@ export async function createNewCanvas(app: App, folderPath: string, namePattern?
 
     try {
         const newFile = await app.vault.create(newFilePath, '');
-        await app.workspace.getLeaf().openFile(newFile);
+        await openNewFileForRename(app, newFile);
     } catch (error) {
         console.error('An error occurred while creating a new canvas:', error);
     }
@@ -231,7 +299,7 @@ export async function createNewBase(app: App, folderPath: string, namePattern?: 
 
     try {
         const newFile = await app.vault.create(newFilePath, '');
-        await app.workspace.getLeaf().openFile(newFile);
+        await openNewFileForRename(app, newFile);
     } catch (error) {
         console.error('An error occurred while creating a new base:', error);
     }
@@ -244,11 +312,7 @@ export async function createNewKanban(app: App, folderPath: string, namePattern?
     }
 
     try {
-        const kanban = getEnabledCommunityPlugin<KanbanPluginRuntime>(
-            app,
-            ['obsidian-kanban', 'obsidian-kanban-am'],
-            ['Kanban', 'Kanban AM'],
-        );
+        const kanban = getEnabledCommunityPlugin<KanbanPluginRuntime>(app, KANBAN_PLUGIN_IDS, KANBAN_PLUGIN_NAMES);
         const folder = !folderPath || folderPath === '/'
             ? app.vault.getRoot()
             : app.vault.getAbstractFileByPath(folderPath);
@@ -268,6 +332,7 @@ export async function createNewKanban(app: App, folderPath: string, namePattern?
             if (createdFile) {
                 const targetPath = getUniqueNewItemPath(app, folderPath, 'md', namePattern);
                 if (createdFile.path !== targetPath) await app.fileManager.renameFile(createdFile, targetPath);
+                startTitleRename(app, createdFile);
             }
             return;
         }
@@ -276,6 +341,7 @@ export async function createNewKanban(app: App, folderPath: string, namePattern?
         const newFilePath = getUniqueNewItemPath(app, folderPath, 'md', namePattern);
         const newFile = await app.vault.create(newFilePath, '---\n\nkanban-plugin: board\n\n---\n\n## To Do\n\n');
         await app.workspace.getLeaf().setViewState({ type: 'kanban', state: { file: newFile.path } });
+        startTitleRename(app, newFile);
     } catch (error) {
         new Notice('Failed to create Kanban board.');
         console.error('An error occurred while creating a new Kanban board:', error);
@@ -320,6 +386,7 @@ export async function createNewGantt(app: App, folderPath: string, namePattern?:
             if (createdFile) {
                 const targetPath = getUniqueNewItemPath(app, folderPath, 'gantt', namePattern);
                 if (createdFile.path !== targetPath) await app.fileManager.renameFile(createdFile, targetPath);
+                startTitleRename(app, createdFile);
                 return;
             }
             new Notice('Smart Gantt did not create a timeline file.');
@@ -345,7 +412,8 @@ export async function createNewGantt(app: App, folderPath: string, namePattern?:
         };
         const newFilePath = getUniqueNewItemPath(app, folderPath, 'gantt', namePattern);
         const newFile = await app.vault.create(newFilePath, `${JSON.stringify(config, null, 2)}\n`);
-        await app.workspace.getLeaf('tab').openFile(newFile);
+        await app.workspace.getLeaf('tab').openFile(newFile, { active: true });
+        startTitleRename(app, newFile);
     } catch (error) {
         new Notice('Failed to create Smart Gantt timeline.');
         console.error('An error occurred while creating a new Smart Gantt timeline:', error);

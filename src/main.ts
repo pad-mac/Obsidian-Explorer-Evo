@@ -898,6 +898,9 @@ export default class GridExplorerPlugin extends Plugin {
         this.settings.closeGridViewOnOpenNote = false;
         this.settings.openNoteLayout = 'default';
         if (this.settings.badgeAction === 'open-in-grid') this.settings.badgeAction = 'none';
+        // The vault root is always the bookmark home (bookmarks, then root notes). This used to be
+        // an opt-in toggle; it is now forced on, including for installs that saved it as off.
+        this.settings.useBookmarksInRoot = true;
         
         // 相容舊版 boolean 設定
         if (typeof this.settings.interceptAllTagClicks === 'boolean') {

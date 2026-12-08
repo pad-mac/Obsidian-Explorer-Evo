@@ -957,6 +957,17 @@ a.ge-mode-title:hover {
     box-shadow: 0 0 0 1px var(--background-modifier-border) inset;
 }
 
+.ge-mode-title-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+}
+
+.ge-mode-title-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
 /* Root span mode title should look plain: no chip background/border */
 span.ge-mode-title {
     background: transparent;
@@ -1522,6 +1533,34 @@ a.ge-current-folder:hover {
     font-size: var(--font-ui-small);
 }
 
+/* Include subfolders: a sub-option of "current location only", indented under it. */
+.ge-popup-content .ge-search-subfolders-container {
+    display: flex;
+    align-items: center;
+    padding-left: 20px;
+    cursor: pointer;
+}
+
+.ge-popup-content .ge-search-subfolders-checkbox {
+    cursor: pointer;
+}
+
+.ge-popup-content .ge-search-subfolders-label {
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-normal);
+    font-size: var(--font-ui-small);
+}
+
+.ge-popup-content .ge-search-subfolders-container.is-disabled,
+.ge-popup-content .ge-search-subfolders-container.is-disabled * {
+    cursor: default;
+}
+
+.ge-popup-content .ge-search-subfolders-container.is-disabled .ge-search-subfolders-label {
+    color: var(--text-faint);
+}
+
 /* 只搜尋檔案名稱設定樣式 Search Name Container */
 .ge-popup-content .ge-search-name-container {
     display: flex;
@@ -1552,6 +1591,7 @@ a.ge-current-folder:hover {
 }
 
 .ge-popup-content .ge-search-scope-container:focus-visible,
+.ge-popup-content .ge-search-subfolders-container:focus-visible,
 .ge-popup-content .ge-search-name-container:focus-visible,
 .ge-popup-content .ge-search-media-files-container:focus-visible {
     outline: 2px solid var(--interactive-accent);
@@ -2070,6 +2110,7 @@ a.ge-current-folder:hover {
 .ge-popup-content .ge-search-clear-button.ge-hidden,
 .ge-popup-content .ge-search-tag-suggestions.ge-hidden,
 .ge-popup-content .ge-search-scope-container.ge-hidden,
+.ge-popup-content .ge-search-subfolders-container.ge-hidden,
 .ge-popup-content .ge-search-name-container.ge-hidden,
 .ge-popup-content .ge-search-media-files-container.ge-hidden,
 .ge-fullscreen-image.ge-hidden,
@@ -3895,6 +3936,13 @@ a.ge-current-folder:hover {
     gap: 10px;
 }
 
+.ge-root-launchers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
 .ge-root-recent-files {
     width: fit-content;
     min-height: 28px;
@@ -4030,6 +4078,73 @@ a.ge-current-folder:hover {
     padding: 12px;
     color: var(--text-muted);
     text-align: center;
+}
+
+/* Root notes follow the bookmark home after a hairline. */
+.ge-root-files-divider {
+    grid-column: 1 / -1;
+    height: 1px;
+    margin: 4px 0;
+    background: var(--background-modifier-border);
+}
+
+/* Bookmark reordering (desktop): a 2px accent bar marks where the drop lands. */
+.ge-bm-item {
+    position: relative;
+}
+
+.ge-bm-dragging {
+    opacity: 0.45;
+}
+
+.ge-bm-drop-before::before,
+.ge-bm-drop-after::after {
+    content: '';
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--interactive-accent);
+    pointer-events: none;
+}
+
+.ge-bm-drop-before::before { top: -6px; }
+.ge-bm-drop-after::after { bottom: -6px; }
+
+.ge-bm-axis-x.ge-bm-drop-before::before,
+.ge-bm-axis-x.ge-bm-drop-after::after {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: auto;
+    width: 2px;
+    height: auto;
+}
+
+.ge-bm-axis-x.ge-bm-drop-before::before { left: -6px; }
+.ge-bm-axis-x.ge-bm-drop-after::after { right: -6px; }
+
+/* The summary is the group's drop target: before/after bars sit on the group's edge. */
+.ge-root-bookmark-group-summary.ge-bm-drop-before,
+.ge-root-bookmark-group-summary.ge-bm-drop-after {
+    position: relative;
+}
+
+.ge-root-bookmark-group-summary.ge-bm-drop-before::before { top: 0; }
+.ge-root-bookmark-group-summary.ge-bm-drop-after::after { bottom: 0; }
+
+.ge-root-bookmark-group-summary.ge-bm-drop-into {
+    background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+    box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.ge-root-bookmark-group-body.ge-bm-drop-append,
+.ge-root-bookmark-level.ge-bm-drop-append {
+    outline: 1px dashed var(--interactive-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-s);
 }
 
 

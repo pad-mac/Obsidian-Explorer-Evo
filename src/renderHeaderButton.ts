@@ -4,7 +4,7 @@ import { EXPLORER_VIEW_TYPE } from './ExplorerView';
 import { showFolderSelectionModal } from './modal/folderSelectionModal';
 import { showSearchModal } from './modal/searchModal';
 import { ShortcutSelectionModal } from './modal/shortcutSelectionModal';
-import { createNewNote, createNewFolder, createNewCanvas, createNewBase, createNewKanban, createNewGantt, isCommunityPluginEnabled, createShortcut as createShortcutUtil } from './utils/createItemUtils';
+import { createNewNote, createNewFolder, createNewCanvas, createNewBase, createNewKanban, createNewGantt, isCommunityPluginEnabled, isKanbanPluginEnabled, createShortcut as createShortcutUtil } from './utils/createItemUtils';
 import { t } from './translations';
 
 interface MenuItemWithSubmenu extends MenuItem {
@@ -111,7 +111,7 @@ export function renderHeaderButton(gridView: GridView) {
                 });
         });
         // New Kanban board, only when the Kanban community plugin is enabled.
-        if (isCommunityPluginEnabled(gridView.app, ['obsidian-kanban', 'obsidian-kanban-am'], ['Kanban', 'Kanban AM'])) {
+        if (isKanbanPluginEnabled(gridView.app)) {
             menu.addItem((item) => {
                 item.setTitle(t('new_kanban'))
                     .setIcon('columns-3')
@@ -171,7 +171,7 @@ export function renderHeaderButton(gridView: GridView) {
     });
     setIcon(searchButton, 'search');
     searchButton.addEventListener('click', () => {
-        showSearchModal(gridView.app, gridView, gridView.searchQuery, searchButton);
+        showSearchModal(gridView.app, gridView, gridView.searchQuery, searchButton, true);
     });
 
     // Full view is a first-class convenience action in folder views. Keep the duplicate
@@ -298,8 +298,8 @@ export function populateGridViewPaneMenu(menu: Menu, gridView: GridView) {
             .setChecked(gridView.showNoteTags)
             .onClick(() => {
                 gridView.showNoteTags = !gridView.showNoteTags;
-                gridView.app.workspace.requestSaveLayout();
-                void gridView.render();
+                // Saving re-renders every Grid Explorer tab and keeps the setting in sync.
+                void gridView.plugin.saveSettings();
             });
     });
     // 顯示忽略的資料夾及檔案選項

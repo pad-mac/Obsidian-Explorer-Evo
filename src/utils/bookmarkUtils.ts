@@ -1,5 +1,8 @@
 import { App, TFile, TFolder, normalizePath } from 'obsidian';
 
+/** Drag type of a bookmark being reordered in the root home. */
+export const BOOKMARK_DRAG_MIME = 'application/x-ge-bookmark';
+
 export interface NativeBookmarkItem {
     type: string;
     path?: string;
@@ -157,4 +160,67 @@ export function resolveBookmarkedFolder(app: App, item: NativeBookmarkItem): TFo
     if (item.type !== 'folder' || !item.path) return null;
     const folder = app.vault.getAbstractFileByPath(item.path);
     return folder instanceof TFolder ? folder : null;
+}
+
+/** The root-level bookmark list, the one the native Bookmarks pane shows at its top. */
+export function getNativeBookmarkRootList(app: App): NativeBookmarkItem[] | null {
+    const instance = getNativeBookmarksInstance(app);
+    if (!instance) return null;
+    return Array.isArray(instance.items) ? instance.items : null;
+}
+
+function groupContains(group: NativeBookmarkItem, candidate: NativeBookmarkItem[]): boolean {
+    if (!Array.isArray(group.items)) return false;
+    if (group.items === candidate) return true;
+    return group.items.some(child => child?.type === 'group' && groupContains(child, candidate));
+}
+
+/**
+ * Move a bookmark (file, group or any other native item) to `targetList` at
+ * `targetIndex`. Both lists must be arrays of the live native tree: the root
+ * `instance.items` or some group's `items`. Moving a group into itself or into
+ * one of its own descendants is refused.
+ */
+export function moveNativeBookmark(
+    app: App,
+    item: NativeBookmarkItem,
+    sourceList: NativeBookmarkItem[],
+    targetList: NativeBookmarkItem[],
+    targetIndex: number,
+): boolean {
+    const instance = getNativeBookmarksInstance(app);
+    if (!instance) return false;
+
+    const sourceIndex = sourceList.indexOf(item);
+    if (sourceIndex < 0) return false;
+    if (item.type === 'group' && (item.items === targetList || groupContains(item, targetList))) return false;
+
+    let insertAt = Math.max(0, Math.min(targetIndex, targetList.length));
+    if (sourceList === targetList) {
+        if (insertAt === sourceIndex || insertAt === sourceIndex + 1) return false; // no-op
+        if (sourceIndex < insertAt) insertAt--;
+    }
+
+    try {
+        sourceList.splice(sourceIndex, 1);
+        targetList.splice(insertAt, 0, item);
+        persistNativeBookmarks(instance);
+        return true;
+    } catch (error) {
+        console.error('GridExplorer: failed to move native bookmark', error);
+        return false;
+    }
+}
+
+/** Every file path that appears anywhere in the native bookmark tree. */
+export function getBookmarkedFilePaths(app: App): Set<string> {
+    const paths = new Set<string>();
+    const walk = (items: NativeBookmarkItem[]) => {
+        for (const item of items) {
+            if (item?.type === 'file' && item.path) paths.add(item.path);
+            else if (item?.type === 'group' && Array.isArray(item.items)) walk(item.items);
+        }
+    };
+    walk(getNativeBookmarkItems(app));
+    return paths;
 }

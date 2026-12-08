@@ -740,6 +740,8 @@ export function renderModePath(gridView: GridView) {
 
         let modeName = '';
         let modeIcon = '';
+        // A Lucide icon instead of an emoji, to match the header's other icons.
+        let modeLucideIcon = '';
 
         // 根據目前模式設定對應的圖示和名稱
         switch (gridView.sourceMode) {
@@ -803,8 +805,8 @@ export function renderModePath(gridView: GridView) {
                     const mode = gridView.plugin.settings.customModes.find(m => m.internalName === gridView.sourceMode);
                     modeIcon = mode ? mode.icon : '🧩';
                     modeName = mode ? mode.displayName : t('custom_mode');
-                } else { // folder mode
-                    modeIcon = '📁';
+                } else { // folder mode (only reached while searching this folder)
+                    modeLucideIcon = gridView.searchIncludeSubfolders ? 'folder-tree' : 'folder';
                     if (gridView.sourcePath && gridView.sourcePath !== '/') {
                         modeName = gridView.sourcePath.split('/').pop() || gridView.sourcePath;
                     } else {
@@ -845,6 +847,11 @@ export function renderModePath(gridView: GridView) {
                 text: `${modeIcon} ${modeName}`.trim(),
                 cls: 'ge-mode-title'
             });
+        }
+        if (modeLucideIcon) {
+            const iconEl = createSpan({ cls: 'ge-mode-title-icon' });
+            setIcon(iconEl, modeLucideIcon);
+            modeTitleEl.prepend(iconEl);
         }
 
         switch (gridView.sourceMode) {
@@ -1068,10 +1075,9 @@ export function renderModePath(gridView: GridView) {
         }
     } else if (gridView.searchQuery && !gridView.searchCurrentLocationOnly) {
         // 顯示全域搜尋名稱
-        modenameContainer.createSpan({
-            text: `🔍 ${t('global_search')}`,
-            cls: 'ge-mode-title'
-        });
+        const globalTitle = modenameContainer.createSpan({ cls: 'ge-mode-title' });
+        setIcon(globalTitle.createSpan({ cls: 'ge-mode-title-icon' }), 'search');
+        globalTitle.createSpan({ text: t('global_search') });
     }
 
     // 顯示搜尋字串

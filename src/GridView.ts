@@ -25,8 +25,13 @@ import {
     NativeBookmarkItem,
     getNativeBookmarksInstance,
     getNativeBookmarkItems,
+    getNativeBookmarkRootList,
+    getBookmarkedFilePaths,
+    moveNativeBookmark,
+    BOOKMARK_DRAG_MIME,
     resolveBookmarkedFile,
 } from './utils/bookmarkUtils';
+import { ZOTFLOW_LIBRARY_ICON, isZotflowLibraryAvailable, openZotflowLibraryInLeaf } from './utils/pluginIntegrations';
 
 // 定義分隔器狀態
 interface DividerState { lastDateString: string; pinDividerAdded: boolean; blankDividerAdded: boolean; }
@@ -108,6 +113,7 @@ interface GridViewStateData {
     searchCurrentLocationOnly?: boolean;
     searchFilesNameOnly?: boolean;
     searchMediaFiles?: boolean;
+    searchIncludeSubfolders?: boolean;
     fileNameFilterQuery?: string;
     includeMedia?: boolean | 'media-only';
     baseMinMode?: boolean;
@@ -174,6 +180,7 @@ export class GridView extends ItemView {
     searchCurrentLocationOnly: boolean = false; // 是否只搜尋當前位置
     searchFilesNameOnly: boolean = false; // 是否只搜尋筆記名稱
     searchMediaFiles: boolean = false; // 是否搜尋媒體檔案
+    searchIncludeSubfolders: boolean = false; // Folder search: also search the folder's subfolders.
     fileNameFilterQuery: string = ''; // 目前列表的檔名篩選關鍵字
     includeMedia: boolean | 'media-only' = false; // 是否包含媒體檔案
     selectedItemIndex: number = -1; // 當前選中的項目索引
@@ -186,7 +193,17 @@ export class GridView extends ItemView {
     showIgnoredItems: boolean = false; // 顯示忽略的資料夾及檔案
     baseShowDateDividers: boolean = false; // 基礎顯示日期分隔器狀態（不受資料夾臨時覆蓋影響）
     showDateDividers: boolean = false; // 目前實際使用的顯示日期分隔器狀態（可能被資料夾 metadata 臨時覆蓋）
-    showNoteTags: boolean = false; // 顯示筆記標籤
+    /**
+     * Show note tags on cards. One global switch (the setting and the pane-menu item are the
+     * same value): it used to be copied into each tab's saved state, where the stale copy
+     * silently overrode the setting.
+     */
+    get showNoteTags(): boolean {
+        return this.plugin.settings.showNoteTags;
+    }
+    set showNoteTags(value: boolean) {
+        this.plugin.settings.showNoteTags = value;
+    }
     showFileNameFilter: boolean = true; // 顯示檔名篩選輸入框
     pinnedList: string[] = []; // 置頂清單
     taskFilter: string = 'uncompleted'; // 任務分類
@@ -237,7 +254,6 @@ export class GridView extends ItemView {
         this.minMode = this.baseMinMode;
         this.baseShowDateDividers = this.plugin.settings.dateDividerMode !== 'none';
         this.showDateDividers = this.baseShowDateDividers;
-        this.showNoteTags = this.plugin.settings.showNoteTags;
         this.showFileNameFilter = this.plugin.settings.showFileNameFilter;
         this.searchCurrentLocationOnly = this.plugin.settings.searchCurrentLocationOnly;
         this.searchFilesNameOnly = this.plugin.settings.searchFilesNameOnly;
@@ -437,6 +453,7 @@ export class GridView extends ItemView {
             searchCurrentLocationOnly: this.searchCurrentLocationOnly,
             searchFilesNameOnly: this.searchFilesNameOnly,
             searchMediaFiles: this.searchMediaFiles,
+            searchIncludeSubfolders: this.searchIncludeSubfolders,
             fileNameFilterQuery: this.fileNameFilterQuery,
             includeMedia: this.includeMedia,
             baseMinMode: this.baseMinMode,
@@ -451,7 +468,6 @@ export class GridView extends ItemView {
             showFileNameFilter: this.showFileNameFilter,
             baseShowDateDividers: this.baseShowDateDividers,
             showDateDividers: this.showDateDividers,
-            showNoteTags: this.showNoteTags,
             bookmarkGroupId: this.bookmarkGroupId,
             fullView: this.fullView,
         };
@@ -477,6 +493,7 @@ export class GridView extends ItemView {
             searchCurrentLocationOnly: state.searchCurrentLocationOnly ?? false,
             searchFilesNameOnly: state.searchFilesNameOnly ?? false,
             searchMediaFiles: state.searchMediaFiles ?? false,
+            searchIncludeSubfolders: state.searchIncludeSubfolders ?? false,
             bookmarkGroupId: state.bookmarkGroupId ?? 'all',
         });
     }
@@ -560,7 +577,8 @@ export class GridView extends ItemView {
         searchCurrentLocationOnly?: boolean,
         searchFilesNameOnly?: boolean,
         searchMediaFiles?: boolean,
-        bookmarkGroupId?: string
+        bookmarkGroupId?: string,
+        searchIncludeSubfolders?: boolean,
     ) {
         const next = this.getStateData();
 
@@ -585,6 +603,7 @@ export class GridView extends ItemView {
         if (searchFilesNameOnly !== undefined) next.searchFilesNameOnly = searchFilesNameOnly;
         if (searchMediaFiles !== undefined) next.searchMediaFiles = searchMediaFiles;
         if (bookmarkGroupId !== undefined) next.bookmarkGroupId = bookmarkGroupId;
+        if (searchIncludeSubfolders !== undefined) next.searchIncludeSubfolders = searchIncludeSubfolders;
 
         // Full view is strictly local to the folder where it was activated. Navigating
         // anywhere else through Grid Explorer exits Full view before the new history
@@ -615,6 +634,7 @@ export class GridView extends ItemView {
             (next.searchCurrentLocationOnly ?? false) === this.searchCurrentLocationOnly &&
             (next.searchFilesNameOnly ?? false) === this.searchFilesNameOnly &&
             (next.searchMediaFiles ?? false) === this.searchMediaFiles &&
+            (next.searchIncludeSubfolders ?? false) === this.searchIncludeSubfolders &&
             (next.bookmarkGroupId ?? 'all') === this.bookmarkGroupId;
 
         if (unchanged) return;
@@ -1015,16 +1035,21 @@ export class GridView extends ItemView {
 
         // Optional root home: keep the real root folders, but replace the root's ordinary
         // file list with a live mirror of Obsidian's native bookmark tree.
-        if (this.isBookmarksRootHome()) {
-            const bookmarkFileCount = await this.renderRootBookmarks(container);
-            if (this.plugin.statusBarItem) {
-                this.plugin.statusBarItem.setText(`${bookmarkFileCount} ${t('files')}`);
-            }
-            return;
+        const isRootHome = this.isBookmarksRootHome();
+        let bookmarkFileCount = 0;
+        if (isRootHome) {
+            bookmarkFileCount = await this.renderRootBookmarks(container);
         }
 
         // 顯示檔案
         let files = await renderFiles(this, container);
+
+        // Root home: the root's own notes follow the bookmarks, minus the folder-bookmark
+        // shortcut notes (they are how folders are bookmarked and already show above).
+        if (isRootHome) {
+            const bookmarkedPaths = getBookmarkedFilePaths(this.app);
+            files = files.filter(file => !(bookmarkedPaths.has(file.path) && this.isFolderShortcutNote(file)));
+        }
 
         // 根據輸入框內容篩選目前列表中的檔案名稱
         const fileNameFilterKeywords = this.fileNameFilterQuery
@@ -1040,6 +1065,13 @@ export class GridView extends ItemView {
         }
 
         // 如果沒有檔案，顯示提示訊息
+        if (files.length === 0 && isRootHome) {
+            // No root notes: nothing below the bookmarks, not even a divider.
+            if (this.plugin.statusBarItem) {
+                this.plugin.statusBarItem.setText(`${bookmarkFileCount} ${t('files')}`);
+            }
+            return;
+        }
         if (files.length === 0) {
             const noFilesDiv = container.createDiv('ge-no-files');
             if (this.sourceMode !== 'backlinks') {
@@ -1074,6 +1106,10 @@ export class GridView extends ItemView {
         }
 
         const observer = this.createFileIntersectionObserver(container);
+
+        if (isRootHome) {
+            container.createDiv('ge-root-files-divider');
+        }
 
         // 顯示檔案
         if (files.length > 0) {
@@ -1191,8 +1227,15 @@ export class GridView extends ItemView {
         }
 
         if (this.plugin.statusBarItem) {
-            this.plugin.statusBarItem.setText(`${files.length} ${t('files')}`);
+            this.plugin.statusBarItem.setText(`${files.length + bookmarkFileCount} ${t('files')}`);
         }
+    }
+
+    /** A Grid Explorer folder shortcut: a note whose frontmatter redirects to a folder. */
+    private isFolderShortcutNote(file: TFile): boolean {
+        if (file.extension !== 'md') return false;
+        const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
+        return frontmatter?.type === 'folder' && typeof frontmatter.redirect === 'string';
     }
 
     private isBookmarksRootHome(): boolean {
@@ -1215,38 +1258,41 @@ export class GridView extends ItemView {
     }
 
     /**
-     * Render the vault-root bookmark home. The root folders are rendered by renderFolder()
-     * immediately before this method; ordinary root files are intentionally not rendered.
+     * Render the vault-root bookmark home: launchers (Recent files, ZotFlow library), then a
+     * live mirror of Obsidian's native bookmark tree. The root folders are rendered by
+     * renderFolder() before this, the root's own notes by render() after it.
      */
     private async renderRootBookmarks(container: HTMLElement): Promise<number> {
-        const instance = getNativeBookmarksInstance(this.app);
-        if (!instance) {
-            const disabled = container.createDiv('ge-root-bookmarks-message');
-            disabled.setText(t('bookmarks_plugin_disabled'));
-            return 0;
-        }
-
         // This state intentionally lives in plugin data rather than Workspace view state.
         // Re-read it on each render so multiple Grid Explorer tabs stay consistent.
         this.collapsedRootBookmarkGroups = new Set(this.plugin.settings.collapsedRootBookmarkGroups ?? []);
 
         const home = container.createDiv('ge-root-bookmarks-home');
 
-        // A permanent, visually distinct launcher rather than another synthetic bookmark.
-        const recentButton = home.createEl('button', {
-            cls: 'ge-root-recent-files',
-            attr: { 'aria-label': t('recent_files_mode') },
-        });
-        const recentIcon = recentButton.createSpan('ge-root-recent-files-icon');
-        setIcon(recentIcon, 'history');
-        recentButton.createSpan({ cls: 'ge-root-recent-files-title', text: t('recent_files_mode') });
-        recentButton.addEventListener('click', () => {
+        // Permanent, visually distinct launchers rather than synthetic bookmarks.
+        const launchers = home.createDiv('ge-root-launchers');
+        this.createRootLauncher(launchers, 'history', t('recent_files_mode'), () => {
             void this.setSource('recent-files');
         });
+        if (isZotflowLibraryAvailable(this.app)) {
+            this.createRootLauncher(launchers, ZOTFLOW_LIBRARY_ICON, t('zotero_library'), () => {
+                void openZotflowLibraryInLeaf(this.leaf);
+            });
+        }
+
+        const instance = getNativeBookmarksInstance(this.app);
+        if (!instance) {
+            home.createDiv({ cls: 'ge-root-bookmarks-message', text: t('bookmarks_plugin_disabled') });
+            return 0;
+        }
 
         const tree = home.createDiv('ge-root-bookmark-tree');
         const observer = this.createFileIntersectionObserver(container);
         const items = getNativeBookmarkItems(this.app);
+        // Reordering edits the live native tree; without it (an Obsidian internals change)
+        // the home stays read-only rather than editing a copy that would not persist.
+        const liveRoot = getNativeBookmarkRootList(this.app);
+        const canReorder = Platform.isDesktop && liveRoot === items;
         let renderedFiles = 0;
         let renderedActions = 0;
 
@@ -1255,6 +1301,7 @@ export class GridView extends ItemView {
                 .map(item => resolveBookmarkedFile(this.app, item))
                 .filter((file): file is TFile => file instanceof TFile && this.rootBookmarkFileMatchesFilter(file));
             const dividerState: DividerState = { lastDateString: '', pinDividerAdded: false, blankDividerAdded: false };
+            if (canReorder) this.makeBookmarkListDropZone(levelEl, levelItems);
 
             levelItems.forEach((item, index) => {
                 if (!item) return;
@@ -1272,9 +1319,11 @@ export class GridView extends ItemView {
                     setIcon(chevron, 'chevron-right');
                     summary.createSpan({ cls: 'ge-root-bookmark-group-title', text: title });
 
+                    if (!Array.isArray(item.items)) item.items = [];
                     const groupBody = details.createDiv('ge-root-bookmark-group-body');
                     const childLevel = groupBody.createDiv('ge-root-bookmark-level');
-                    renderLevel(Array.isArray(item.items) ? item.items : [], childLevel, groupKey, depth + 1);
+                    renderLevel(item.items, childLevel, groupKey, depth + 1);
+                    if (canReorder) this.makeBookmarkDraggable(details, summary, item, levelItems, true);
 
                     details.addEventListener('toggle', () => {
                         if (details.open) this.collapsedRootBookmarkGroups.delete(groupKey);
@@ -1300,27 +1349,171 @@ export class GridView extends ItemView {
                         shouldShowDateDividers: false,
                         state: dividerState,
                     };
-                    this.processFile(file, params);
+                    // A bookmark's own display title (set in the Bookmarks pane) wins over the file name.
+                    const fileEl = this.processFile(file, params, item.title?.trim() || undefined);
+                    if (canReorder) this.makeBookmarkDraggable(fileEl, fileEl, item, levelItems, false);
                     renderedFiles++;
                     return;
                 }
 
-                if (this.renderRootBookmarkAction(item, levelEl)) renderedActions++;
+                const actionEl = this.renderRootBookmarkAction(item, levelEl);
+                if (actionEl) {
+                    if (canReorder) this.makeBookmarkDraggable(actionEl, actionEl, item, levelItems, false);
+                    renderedActions++;
+                }
             });
         };
 
         const rootLevel = tree.createDiv('ge-root-bookmark-level');
         renderLevel(items, rootLevel, 'root', 0);
 
-        if (renderedFiles === 0 && renderedActions === 0) {
+        if (renderedFiles === 0 && renderedActions === 0 && items.length === 0) {
             tree.createDiv({ cls: 'ge-root-bookmarks-message', text: t('root_bookmarks_empty') });
         }
 
         return renderedFiles;
     }
 
+    private createRootLauncher(parent: HTMLElement, icon: string, label: string, onClick: () => void) {
+        const button = parent.createEl('button', {
+            cls: 'ge-root-recent-files',
+            attr: { 'aria-label': label },
+        });
+        const iconEl = button.createSpan('ge-root-recent-files-icon');
+        setIcon(iconEl, icon);
+        button.createSpan({ cls: 'ge-root-recent-files-title', text: label });
+        button.addEventListener('click', onClick);
+    }
+
+    /** The bookmark being dragged inside the root home, if any. */
+    private draggedBookmark: { item: NativeBookmarkItem; list: NativeBookmarkItem[] } | null = null;
+
+    private clearBookmarkDropMarks() {
+        this.containerEl
+            .querySelectorAll('.ge-bm-drop-before, .ge-bm-drop-after, .ge-bm-drop-into, .ge-bm-drop-append')
+            .forEach(el => el.removeClass('ge-bm-drop-before', 'ge-bm-drop-after', 'ge-bm-drop-into', 'ge-bm-drop-append'));
+    }
+
+    private dropBookmark(targetList: NativeBookmarkItem[], index: number) {
+        const dragged = this.draggedBookmark;
+        this.draggedBookmark = null;
+        this.clearBookmarkDropMarks();
+        if (!dragged) return;
+        if (moveNativeBookmark(this.app, dragged.item, dragged.list, targetList, index)) {
+            void this.render();
+        }
+    }
+
+    /**
+     * Let a rendered bookmark be dragged (by `handle`) and dropped on: before or after it,
+     * or, for a group, into it. Groups lay out full width, so before/after is vertical;
+     * cards side by side in a row use left/right halves instead.
+     */
+    private makeBookmarkDraggable(
+        el: HTMLElement,
+        handle: HTMLElement,
+        item: NativeBookmarkItem,
+        list: NativeBookmarkItem[],
+        isGroup: boolean,
+    ) {
+        el.addClass('ge-bm-item');
+        handle.setAttribute('draggable', 'true');
+        handle.addEventListener('dragstart', (event) => {
+            if (event.target !== handle) return;
+            event.stopPropagation();
+            this.draggedBookmark = { item, list };
+            event.dataTransfer?.setData(BOOKMARK_DRAG_MIME, '1');
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = event.dataTransfer.effectAllowed === 'all' ? 'all' : 'move';
+            el.addClass('ge-bm-dragging');
+        });
+        handle.addEventListener('dragend', () => {
+            el.removeClass('ge-bm-dragging');
+            this.draggedBookmark = null;
+            this.clearBookmarkDropMarks();
+        });
+
+        const dropTarget = isGroup ? handle : el;
+        const placement = (event: DragEvent): 'before' | 'after' | 'into' => {
+            const rect = dropTarget.getBoundingClientRect();
+            if (isGroup) {
+                const y = (event.clientY - rect.top) / Math.max(rect.height, 1);
+                if (y < 0.25) return 'before';
+                if (y > 0.75) return 'after';
+                return 'into';
+            }
+            const level = el.parentElement;
+            const sideBySide = !!level && rect.width < level.clientWidth * 0.75;
+            return sideBySide
+                ? (event.clientX < rect.left + rect.width / 2 ? 'before' : 'after')
+                : (event.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
+        };
+
+        dropTarget.addEventListener('dragover', (event) => {
+            const dragged = this.draggedBookmark;
+            if (!dragged) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (dragged.item === item) {
+                this.clearBookmarkDropMarks();
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+                return;
+            }
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+            const where = placement(event);
+            const axis = isGroup || !(el.parentElement && el.getBoundingClientRect().width < el.parentElement.clientWidth * 0.75) ? 'y' : 'x';
+            this.clearBookmarkDropMarks();
+            dropTarget.addClass(`ge-bm-drop-${where}`);
+            dropTarget.toggleClass('ge-bm-axis-x', axis === 'x');
+        });
+        dropTarget.addEventListener('dragleave', (event) => {
+            if (dropTarget.contains(event.relatedTarget as Node)) return;
+            dropTarget.removeClass('ge-bm-drop-before', 'ge-bm-drop-after', 'ge-bm-drop-into');
+        });
+        dropTarget.addEventListener('drop', (event) => {
+            if (!this.draggedBookmark) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (this.draggedBookmark.item === item) {
+                this.draggedBookmark = null;
+                this.clearBookmarkDropMarks();
+                return;
+            }
+            const where = placement(event);
+            if (where === 'into' && Array.isArray(item.items)) {
+                this.dropBookmark(item.items, item.items.length);
+                return;
+            }
+            const index = list.indexOf(item);
+            if (index < 0) return;
+            this.dropBookmark(list, where === 'before' ? index : index + 1);
+        });
+    }
+
+    /** Dropping on the empty part of a level (root or a group body) appends there. */
+    private makeBookmarkListDropZone(levelEl: HTMLElement, list: NativeBookmarkItem[]) {
+        const zone = levelEl.parentElement?.hasClass('ge-root-bookmark-group-body') ? levelEl.parentElement : levelEl;
+        zone.addEventListener('dragover', (event) => {
+            if (!this.draggedBookmark) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+            this.clearBookmarkDropMarks();
+            zone.addClass('ge-bm-drop-append');
+        });
+        zone.addEventListener('dragleave', (event) => {
+            if (zone.contains(event.relatedTarget as Node)) return;
+            zone.removeClass('ge-bm-drop-append');
+        });
+        zone.addEventListener('drop', (event) => {
+            if (!this.draggedBookmark) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.dropBookmark(list, list.length);
+        });
+    }
+
     /** Render native non-file bookmarks without converting them into Grid Explorer data. */
-    private renderRootBookmarkAction(item: NativeBookmarkItem, container: HTMLElement): boolean {
+    private renderRootBookmarkAction(item: NativeBookmarkItem, container: HTMLElement): HTMLElement | null {
         let icon = 'bookmark';
         let title = item.title?.trim() || '';
         let action: (() => void) | null = null;
@@ -1338,7 +1531,7 @@ export class GridView extends ItemView {
             title = title || item.url;
             action = () => { window.open(item.url, '_blank'); };
         } else {
-            return false;
+            return null;
         }
 
         const card = container.createDiv('ge-root-bookmark-action');
@@ -1355,7 +1548,7 @@ export class GridView extends ItemView {
                 activate();
             }
         });
-        return true;
+        return card;
     }
 
     canUseFullView(): boolean {
@@ -1841,7 +2034,7 @@ export class GridView extends ItemView {
                                 }
                                 const titleField = this.plugin.settings.noteTitleField || 'title';
                                 const titleValue = formatFrontmatterValue(getFrontmatterValue(metadata, titleField));
-                                if (titleValue) {
+                                if (titleValue && !fileEl.dataset.displayTitle) {
                                     // 將標題文字設為 frontmatter 的 title
                                     if (titleEl) {
                                         titleEl.textContent = titleValue;
@@ -2215,7 +2408,8 @@ export class GridView extends ItemView {
     }
 
     // 處理單個檔案渲染
-    private processFile(file: TFile, params: FileRenderParams): void {
+    /** Render one file card. `displayTitle` (a bookmark's title) replaces the file name shown. */
+    private processFile(file: TFile, params: FileRenderParams, displayTitle?: string): HTMLElement {
         const { container, observer, files, dateDividerMode, sortType, shouldShowDateDividers, state } = params;
 
         // 如果需要顯示置頂分隔器，且尚未加入，當前檔案為置頂清單之一時插入
@@ -2346,7 +2540,8 @@ export class GridView extends ItemView {
 
         // 創建標題（立即載入）
         const shouldShowExtension = this.minMode && extension !== 'md';
-        const displayText = shouldShowExtension ? `${file.basename}.${file.extension}` : file.basename;
+        const displayText = displayTitle || (shouldShowExtension ? `${file.basename}.${file.extension}` : file.basename);
+        if (displayTitle) fileEl.dataset.displayTitle = displayTitle;
         const titleEl = titleContainer.createSpan({ cls: 'ge-title', text: displayText });
         if (this.plugin.settings.multiLineTitle) {
             titleEl.addClass('ge-multiline-title');
@@ -2623,6 +2818,7 @@ export class GridView extends ItemView {
             this.showFileContextMenu(event, file, fileEl);
         });
 
+        return fileEl;
     }
 
     // 將檔案添加到 ExplorerView 的暫存區
@@ -2970,6 +3166,7 @@ export class GridView extends ItemView {
         this.searchCurrentLocationOnly = data.searchCurrentLocationOnly ?? false;
         this.searchFilesNameOnly = data.searchFilesNameOnly ?? false;
         this.searchMediaFiles = data.searchMediaFiles ?? false;
+        this.searchIncludeSubfolders = data.searchIncludeSubfolders ?? false;
         this.fileNameFilterQuery = data.fileNameFilterQuery ?? '';
         this.includeMedia = data.includeMedia ?? false;
         this.baseMinMode = data.baseMinMode ?? data.minMode ?? false;
@@ -2981,7 +3178,6 @@ export class GridView extends ItemView {
         this.showFileNameFilter = data.showFileNameFilter ?? this.plugin.settings.showFileNameFilter;
         this.baseShowDateDividers = data.baseShowDateDividers ?? data.showDateDividers ?? (this.plugin.settings.dateDividerMode !== 'none');
         this.showDateDividers = data.showDateDividers ?? this.baseShowDateDividers;
-        this.showNoteTags = data.showNoteTags ?? this.plugin.settings.showNoteTags;
         this.bookmarkGroupId = data.bookmarkGroupId ?? 'all';
         this.fullView = data.fullView ?? false;
         this.collapsedRootBookmarkGroups = new Set(this.plugin.settings.collapsedRootBookmarkGroups ?? []);

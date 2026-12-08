@@ -3,7 +3,7 @@ import GridExplorerPlugin from './main';
 import { GridView } from './GridView';
 import { isFolderIgnored, isImageFile, isVideoFile, isAudioFile, isMediaFile } from './utils/fileUtils';
 import { extractObsidianPathsFromDT } from './utils/dragUtils';
-import { createNewNote, createNewFolder, createNewCanvas, createNewBase, createNewKanban, createNewGantt, isCommunityPluginEnabled, createShortcut } from './utils/createItemUtils';
+import { createNewNote, createNewFolder, createNewCanvas, createNewBase, createNewKanban, createNewGantt, isCommunityPluginEnabled, isKanbanPluginEnabled, createShortcut } from './utils/createItemUtils';
 import { CustomModeModal } from './modal/customModeModal';
 import { showFolderNoteSettingsModal } from './modal/folderNoteSettingsModal';
 import { showFolderRenameModal } from './modal/folderRenameModal';
@@ -1922,7 +1922,7 @@ export class ExplorerView extends ItemView {
                 });
         });
 
-        if (isCommunityPluginEnabled(this.app, ['obsidian-kanban', 'obsidian-kanban-am'], ['Kanban', 'Kanban AM'])) {
+        if (isKanbanPluginEnabled(this.app)) {
             menu.addItem((item) => {
                 item.setTitle(t('new_kanban'))
                     .setIcon('columns-3')
