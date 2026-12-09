@@ -1,4 +1,4 @@
-import { App, TFile } from 'obsidian';
+import { App, TFile, TFolder } from 'obsidian';
 import GridExplorerPlugin from './main';
 import { GridView } from './GridView';
 import { isDocumentFile, isMediaFile } from './utils/fileUtils';
@@ -167,6 +167,17 @@ export class FileWatcher {
             })
         );
     
+        // Folders: created, deleted, renamed or moved (drag and drop, file explorer, …).
+        this.plugin.registerEvent(this.app.vault.on('create', (file) => {
+            if (file instanceof TFolder) this.handleFolderChange(file.path, null);
+        }));
+        this.plugin.registerEvent(this.app.vault.on('delete', (file) => {
+            if (file instanceof TFolder) this.handleFolderChange(null, file.path);
+        }));
+        this.plugin.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+            if (file instanceof TFolder) this.handleFolderChange(file.path, oldPath);
+        }));
+
         // 處理書籤變更
         const bookmarks = this.app.internalPlugins.plugins.bookmarks;
         if (bookmarks?.instance) {
@@ -281,6 +292,44 @@ export class FileWatcher {
                 }
             })
         );
+    }
+
+    /**
+     * A folder appeared at `newPath` and/or disappeared from `oldPath`. Re-render when the
+     * shown folder's own subfolder list changed; follow the shown folder when it (or a
+     * folder above it) moved; fall back to the nearest remaining folder when it was deleted.
+     */
+    private handleFolderChange(newPath: string | null, oldPath: string | null) {
+        const view = this.gridView;
+        if (view.sourceMode !== 'folder') return;
+        const current = view.sourcePath || '/';
+        const parentOf = (path: string) => path.split('/').slice(0, -1).join('/') || '/';
+        const isInside = (path: string, folder: string) => folder === '/' || path === folder || path.startsWith(`${folder}/`);
+
+        // The shown folder itself moved or was renamed, or one of its ancestors was.
+        if (oldPath && current !== '/' && isInside(current, oldPath)) {
+            if (newPath) {
+                view.sourcePath = newPath + current.slice(oldPath.length);
+            } else {
+                let fallback = parentOf(oldPath);
+                while (fallback !== '/' && !(this.app.vault.getAbstractFileByPath(fallback) instanceof TFolder)) {
+                    fallback = parentOf(fallback);
+                }
+                view.sourcePath = fallback;
+            }
+            this.app.workspace.requestSaveLayout();
+            this.scheduleRender();
+            return;
+        }
+
+        const touches = (path: string | null) => {
+            if (!path) return false;
+            // A subfolder was added to or taken from the shown folder.
+            if (parentOf(path) === current) return true;
+            // A subfolder search of this folder also lists what is deeper down.
+            return view.searchQuery !== '' && view.searchIncludeSubfolders && isInside(path, current);
+        };
+        if (touches(newPath) || touches(oldPath)) this.scheduleRender();
     }
 
     public renderPending = false;
