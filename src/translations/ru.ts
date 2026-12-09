@@ -36,6 +36,7 @@ export default {
     'zotero_library': 'Библиотека Zotero',
     'folder_already_exists': 'Папка с таким именем уже существует',
     'failed_to_move_folder': 'Не удалось переместить папку',
+    'reshuffle': 'Перемешать',
     'cancel': 'Отмена',
     'new_note': 'Новая заметка',
     'new_folder': 'Новая папка',

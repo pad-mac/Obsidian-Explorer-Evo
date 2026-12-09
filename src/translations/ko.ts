@@ -36,6 +36,7 @@ export default {
     'zotero_library': 'Zotero 라이브러리',
     'folder_already_exists': '같은 이름의 폴더가 이미 있습니다',
     'failed_to_move_folder': '폴더를 이동하지 못했습니다',
+    'reshuffle': '다시 섞기',
     'cancel': '취소',
     'new_note': '새 노트',
     'new_folder': '새 폴더',

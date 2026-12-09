@@ -36,6 +36,7 @@ export default {
     'zotero_library': 'Zotero ライブラリ',
     'folder_already_exists': '同じ名前のフォルダーが既にあります',
     'failed_to_move_folder': 'フォルダーの移動に失敗しました',
+    'reshuffle': 'シャッフルし直す',
     'cancel': 'キャンセル',
     'new_note': '新規ノート',
     'new_folder': '新規フォルダ',

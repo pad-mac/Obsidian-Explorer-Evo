@@ -3,6 +3,9 @@ import GridExplorerPlugin from './main';
 import { GridView } from './GridView';
 import { isDocumentFile, isMediaFile } from './utils/fileUtils';
 
+/** Wait this long after the last edit before refreshing, so typing does not redraw constantly. */
+const NOTE_EDIT_RENDER_DELAY = 1500;
+
 //檔案監聽器
 export class FileWatcher {
     private plugin: GridExplorerPlugin;
@@ -178,6 +181,19 @@ export class FileWatcher {
             if (file instanceof TFolder) this.handleFolderChange(file.path, oldPath);
         }));
 
+        // Note edits: Obsidian re-read a note's content/frontmatter. Cards show its preview,
+        // title, colour, tags and image, and searches or custom modes may now match it or not.
+        this.plugin.registerEvent(this.app.metadataCache.on('changed', (file) => {
+            if (this.isNoteChangeRelevant(file)) this.scheduleRender(NOTE_EDIT_RENDER_DELAY);
+        }));
+
+        // A refresh deferred while this tab was hidden runs once it is visible again.
+        const renderIfVisibleAndPending = () => {
+            if (this.renderPending && this.isVisible()) this.performPendingRender();
+        };
+        this.plugin.registerEvent(this.app.workspace.on('active-leaf-change', renderIfVisibleAndPending));
+        this.plugin.registerEvent(this.app.workspace.on('layout-change', renderIfVisibleAndPending));
+
         // 處理書籤變更
         const bookmarks = this.app.internalPlugins.plugins.bookmarks;
         if (bookmarks?.instance) {
@@ -332,6 +348,37 @@ export class FileWatcher {
         if (touches(newPath) || touches(oldPath)) this.scheduleRender();
     }
 
+    private isVisible(): boolean {
+        return this.gridView.containerEl.offsetParent !== null;
+    }
+
+    /** Whether an edit of `file` can change what this grid shows. */
+    private isNoteChangeRelevant(file: TFile): boolean {
+        const view = this.gridView;
+        // Random order would reshuffle on every edit; Full view renders notes itself.
+        if (view.sortType === 'random' || view.sourceMode === 'random-note' || view.fullView) return false;
+
+        const shown = view.gridItems.some(item => item.dataset.filePath === file.path);
+        if (shown) return true;
+        // A search may start (or stop) matching the note.
+        if (view.searchQuery) return true;
+
+        switch (view.sourceMode) {
+            case 'folder':
+                // e.g. a note un-hidden with display: hidden removed, or not rendered yet.
+                return (file.parent?.path || '/') === (view.sourcePath || '/');
+            case 'bookmarks':
+            case 'recent-files':
+                return false; // only shown notes matter (recent files also follows 'modify')
+            case 'outgoinglinks':
+                return file.path === view.sourcePath;
+            default:
+                // backlinks (any note can link to the target), all files, tasks, custom modes,
+                // Obsidian search results: membership can change with any edit.
+                return true;
+        }
+    }
+
     public renderPending = false;
 
     public performPendingRender() {
@@ -349,7 +396,9 @@ export class FileWatcher {
             this.renderPending = true;
             return;
         }
-        if(this.gridView.sourceMode === 'recent-files' && this.gridView.containerEl.offsetParent === null) {
+        // A hidden tab (background tab, collapsed sidebar) refreshes when it is shown again.
+        if (!this.isVisible()) {
+            this.renderPending = true;
             return;
         }
         if (this.renderTimer !== null) {
@@ -357,7 +406,7 @@ export class FileWatcher {
         }
         // 200ms 延遲，可視需求調整
         this.renderTimer = window.setTimeout((): void => {
-            void this.gridView.render();
+            void this.gridView.render({ keepScroll: true });
             this.renderTimer = null;
         }, delay);
     }

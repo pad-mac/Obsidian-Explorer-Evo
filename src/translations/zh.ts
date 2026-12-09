@@ -36,6 +36,7 @@ export default {
     'zotero_library': 'Zotero 文献库',
     'folder_already_exists': '该位置已有同名文件夹',
     'failed_to_move_folder': '移动文件夹失败',
+    'reshuffle': '重新随机排列',
     'cancel': '取消',
     'new_note': '新建笔记',
     'new_folder': '新建文件夹',

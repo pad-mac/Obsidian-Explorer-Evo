@@ -671,7 +671,18 @@ export class GridView extends ItemView {
     }
 
     // 渲染網格
-    async render() {
+    /** Scroll position to restore once enough cards are rendered (automatic refreshes). */
+    private pendingScrollTop: number | null = null;
+    /** renderToken of the last render that started batched card loading. */
+    private batchRenderToken = -1;
+
+    /**
+     * Redraw the grid. `keepScroll` is for automatic refreshes (a note was edited, a folder
+     * moved…): the grid stays where it was scrolled instead of jumping back to the top.
+     */
+    async render(options?: { keepScroll?: boolean }) {
+        const previousScrollTop = this.containerEl.querySelector<HTMLElement>('.ge-view-content')?.scrollTop ?? 0;
+        this.pendingScrollTop = options?.keepScroll && previousScrollTop > 0 ? previousScrollTop : null;
 
         // 保存選中項目的檔案路徑（如果有）
         let selectedFilePath: string | null = null;
@@ -737,6 +748,14 @@ export class GridView extends ItemView {
 
         // 渲染網格內容
         await this.grid_render();
+
+        // Without batched card loading (nothing to batch, root home without root notes…),
+        // everything is on screen already: restore the scroll position now.
+        if (this.pendingScrollTop !== null && this.batchRenderToken !== this.renderToken) {
+            const container = this.containerEl.querySelector<HTMLElement>('.ge-view-content');
+            if (container) container.scrollTop = this.pendingScrollTop;
+            this.pendingScrollTop = null;
+        }
 
         // 如果有之前選中的檔案路徑，嘗試恢復選中狀態
         if (selectedFilePath && this.hasKeyboardFocus) {
@@ -1128,6 +1147,7 @@ export class GridView extends ItemView {
 
             // 每次重新渲染時遞增 token，以便中斷舊批次
             const currentToken = ++this.renderToken;
+            this.batchRenderToken = currentToken;
             // 設定批次渲染狀態
             const state: DividerState = { lastDateString: lastDateString, pinDividerAdded: pinDividerAdded, blankDividerAdded: blankDividerAdded };
             const paramsBase: FileRenderParams = { container, observer, files, dateDividerMode, sortType, shouldShowDateDividers, state };
@@ -1188,6 +1208,20 @@ export class GridView extends ItemView {
                                     this.selectItem(itemIndex);
                                 }
                                 this.targetFocusPath = null; // 處理完清除目標
+                            }
+                        }
+
+                        // Restoring a scroll position: keep loading batches until the page is
+                        // tall enough to scroll back to where it was.
+                        if (this.pendingScrollTop !== null) {
+                            const target = this.pendingScrollTop;
+                            if (container.scrollHeight - container.clientHeight >= target || currentIndex >= files.length) {
+                                container.scrollTop = target;
+                                this.pendingScrollTop = null;
+                            } else {
+                                isLoading = false;
+                                loadMore();
+                                return;
                             }
                         }
 

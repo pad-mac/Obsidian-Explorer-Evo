@@ -153,15 +153,16 @@ export function renderHeaderButton(gridView: GridView) {
     });
     setIcon(reselectButton, "grid");
 
-    // 添加重新整理按鈕
-    const refreshButton = headerButtonsDiv.createEl('button', { attr: { 'aria-label': t('refresh') } });
-    refreshButton.addEventListener('click', () => {
-        if (gridView.sortType === 'random') {
+    // Everything else refreshes by itself (files, folders, note edits), so the header only
+    // offers a reshuffle where the order is random. A plain Refresh is in the tab menu.
+    if (gridView.sortType === 'random' || gridView.sourceMode === 'random-note') {
+        const reshuffleButton = headerButtonsDiv.createEl('button', { attr: { 'aria-label': t('reshuffle') } });
+        reshuffleButton.addEventListener('click', () => {
             gridView.clearSelection();
-        }
-        void gridView.render();
-    });
-    setIcon(refreshButton, 'refresh-ccw');
+            void gridView.render();
+        });
+        setIcon(reshuffleButton, 'shuffle');
+    }
 
     // 添加搜尋按鈕
     const searchButtonContainer = headerButtonsDiv.createDiv('ge-search-button-container');
@@ -316,6 +317,16 @@ export function populateGridViewPaneMenu(menu: Menu, gridView: GridView) {
     });
 
     menu.addSeparator();
+
+    // Manual refresh, for the rare case the grid misses a change (or the file watcher is off).
+    menu.addItem((item) => {
+        item
+            .setTitle(t('refresh'))
+            .setIcon('refresh-ccw')
+            .onClick(() => {
+                void gridView.render({ keepScroll: true });
+            });
+    });
 
     // 開啟瀏覽器
     menu.addItem((item) => {

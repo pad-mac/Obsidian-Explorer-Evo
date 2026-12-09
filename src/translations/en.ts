@@ -36,6 +36,7 @@ export default {
     'zotero_library': 'Zotero library',
     'folder_already_exists': 'A folder with that name is already there',
     'failed_to_move_folder': 'Failed to move folder',
+    'reshuffle': 'Reshuffle',
     'cancel': 'Cancel',
     'new_note': 'New note',
     'new_folder': 'New folder',

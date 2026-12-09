@@ -36,6 +36,7 @@ export default {
     'zotero_library': 'Zotero 文獻庫',
     'folder_already_exists': '該位置已有同名資料夾',
     'failed_to_move_folder': '移動資料夾失敗',
+    'reshuffle': '重新隨機排列',
     'cancel': '取消',
     'new_note': '新增筆記',
     'new_folder': '新增資料夾',
