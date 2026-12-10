@@ -37,6 +37,7 @@ export default {
     'folder_already_exists': 'Тека з такою назвою вже існує',
     'failed_to_move_folder': 'Не вдалося перемістити теку',
     'reshuffle': 'Перемішати',
+    'folder_shortcuts_migrated': 'Старі закладки тек ({count}) перетворено на вбудовані закладки тек; нотатки-ярлики переміщено до кошика',
     'cancel': 'Скасувати',
     'new_note': 'Нова нотатка',
     'new_folder': 'Нова папка',

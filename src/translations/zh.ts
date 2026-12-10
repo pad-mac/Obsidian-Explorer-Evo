@@ -37,6 +37,7 @@ export default {
     'folder_already_exists': '该位置已有同名文件夹',
     'failed_to_move_folder': '移动文件夹失败',
     'reshuffle': '重新随机排列',
+    'folder_shortcuts_migrated': '已将 {count} 个旧文件夹书签转为原生文件夹书签，快捷笔记已移至回收站',
     'cancel': '取消',
     'new_note': '新建笔记',
     'new_folder': '新建文件夹',

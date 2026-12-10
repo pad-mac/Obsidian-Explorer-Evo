@@ -1,4 +1,4 @@
-import { App, TFile, TFolder, normalizePath } from 'obsidian';
+import { App, TFile, TFolder } from 'obsidian';
 
 /** Drag type of a bookmark being reordered in the root home. */
 export const BOOKMARK_DRAG_MIME = 'application/x-ge-bookmark';
@@ -57,7 +57,7 @@ export function getNativeBookmarkItems(app: App): NativeBookmarkItem[] {
     }
 }
 
-function persistNativeBookmarks(instance: NativeBookmarksInstance): void {
+export function persistNativeBookmarks(instance: NativeBookmarksInstance): void {
     if (typeof instance.onItemsChanged === 'function') {
         instance.onItemsChanged(true);
     } else if (typeof instance.requestSave === 'function') {
@@ -65,89 +65,6 @@ function persistNativeBookmarks(instance: NativeBookmarksInstance): void {
     } else if (typeof instance.saveData === 'function') {
         instance.saveData();
     }
-}
-
-export function isFileInNativeBookmarks(app: App, filePath: string): boolean {
-    const walk = (items: NativeBookmarkItem[]): boolean => items.some(item => {
-        if (item?.type === 'file' && item.path === filePath) return true;
-        return item?.type === 'group' && Array.isArray(item.items) ? walk(item.items) : false;
-    });
-    return walk(getNativeBookmarkItems(app));
-}
-
-/**
- * Add a file bookmark at the native Bookmarks root level.
- *
- * Obsidian does not expose Bookmarks mutation through the public API. This is
- * deliberately guarded around the core plugin's current addItem/items and
- * onItemsChanged/requestSave internals so a future API change fails softly.
- */
-export function addFileToNativeBookmarks(app: App, file: TFile): boolean {
-    const instance = getNativeBookmarksInstance(app);
-    if (!instance) return false;
-
-    try {
-        if (isFileInNativeBookmarks(app, file.path)) return false;
-
-        const item: NativeBookmarkItem = {
-            type: 'file',
-            path: file.path,
-            ctime: Date.now(),
-        };
-
-        const rootItems = instance.items;
-        if (typeof instance.addItem === 'function') {
-            instance.addItem(item);
-        } else if (Array.isArray(rootItems)) {
-            rootItems.push(item);
-        } else {
-            return false;
-        }
-
-        persistNativeBookmarks(instance);
-        return true;
-    } catch (error) {
-        console.error(`GridExplorer: failed to add native bookmark for ${file.path}`, error);
-        return false;
-    }
-}
-
-export function findRootFolderShortcut(app: App, folderPath: string): TFile | null {
-    const normalizedTarget = normalizePath(folderPath);
-    const root = app.vault.getRoot();
-    for (const child of root.children) {
-        if (!(child instanceof TFile) || child.extension !== 'md') continue;
-        const frontmatter = app.metadataCache.getFileCache(child)?.frontmatter;
-        if (frontmatter?.type !== 'folder' || typeof frontmatter.redirect !== 'string') continue;
-        if (normalizePath(frontmatter.redirect) === normalizedTarget) return child;
-    }
-    return null;
-}
-
-export function findBookmarkedFolderShortcut(app: App, folderPath: string): TFile | null {
-    const normalizedTarget = normalizePath(folderPath);
-    let result: TFile | null = null;
-
-    const walk = (items: NativeBookmarkItem[]) => {
-        for (const item of items) {
-            if (result) return;
-            if (item?.type === 'file' && item.path) {
-                const file = app.vault.getAbstractFileByPath(item.path);
-                if (!(file instanceof TFile) || file.extension !== 'md') continue;
-                const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-                if (frontmatter?.type === 'folder' && typeof frontmatter.redirect === 'string' &&
-                    normalizePath(frontmatter.redirect) === normalizedTarget) {
-                    result = file;
-                    return;
-                }
-            } else if (item?.type === 'group' && Array.isArray(item.items)) {
-                walk(item.items);
-            }
-        }
-    };
-
-    walk(getNativeBookmarkItems(app));
-    return result;
 }
 
 export function resolveBookmarkedFile(app: App, item: NativeBookmarkItem): TFile | null {

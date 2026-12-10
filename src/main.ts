@@ -1,4 +1,4 @@
-import { EventRef, FileView, Menu, MenuItem, Plugin, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
+import { EventRef, FileView, Menu, MenuItem, Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { GridView } from './GridView';
 import { ExplorerView, EXPLORER_VIEW_TYPE } from './ExplorerView';
 import { ZipView, VIEW_TYPE_ZIP } from './ZipView';
@@ -7,6 +7,7 @@ import { showFolderSelectionModal } from './modal/folderSelectionModal';
 import { showNoteSettingsModal } from './modal/noteSettingsModal';
 import { GallerySettings, DEFAULT_SETTINGS, GridExplorerSettingTab } from './settings';
 import { t } from './translations';
+import { migrateFolderShortcutBookmarks } from './utils/bookmarkFolder';
 
 interface MenuItemWithSubmenu extends MenuItem {
     setSubmenu(): Menu;
@@ -528,6 +529,10 @@ export default class GridExplorerPlugin extends Plugin {
             registerDocumentListeners(win.document);
         }));
         this.app.workspace.onLayoutReady(() => {
+            // One-time cleanup: old folder bookmarks were redirect notes in the vault root.
+            void migrateFolderShortcutBookmarks(this.app).then((count) => {
+                if (count > 0) new Notice(t('folder_shortcuts_migrated').replace('{count}', String(count)));
+            });
             // Pop-out windows restored with the workspace may already exist.
             this.app.workspace.iterateAllLeaves((leaf) => {
                 registerDocumentListeners(leaf.view?.containerEl?.ownerDocument);

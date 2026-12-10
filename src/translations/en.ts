@@ -37,6 +37,7 @@ export default {
     'folder_already_exists': 'A folder with that name is already there',
     'failed_to_move_folder': 'Failed to move folder',
     'reshuffle': 'Reshuffle',
+    'folder_shortcuts_migrated': 'Converted {count} old folder bookmark(s) to native folder bookmarks; their shortcut notes moved to the trash',
     'cancel': 'Cancel',
     'new_note': 'New note',
     'new_folder': 'New folder',

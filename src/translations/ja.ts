@@ -37,6 +37,7 @@ export default {
     'folder_already_exists': '同じ名前のフォルダーが既にあります',
     'failed_to_move_folder': 'フォルダーの移動に失敗しました',
     'reshuffle': 'シャッフルし直す',
+    'folder_shortcuts_migrated': '古いフォルダーブックマーク {count} 件をネイティブのフォルダーブックマークに変換し、ショートカットノートをゴミ箱に移動しました',
     'cancel': 'キャンセル',
     'new_note': '新規ノート',
     'new_folder': '新規フォルダ',

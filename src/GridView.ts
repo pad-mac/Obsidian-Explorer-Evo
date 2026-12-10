@@ -1554,7 +1554,7 @@ export class GridView extends ItemView {
 
         if (item.type === 'folder' && item.path) {
             icon = 'folder';
-            title = title || item.path;
+            title = title || item.path.split('/').pop() || item.path;
             action = () => { void this.setSource('folder', item.path); };
         } else if (item.type === 'search' && item.query !== undefined) {
             icon = 'search';
@@ -1884,7 +1884,7 @@ export class GridView extends ItemView {
     }
 
     private async bookmarkCurrentFolder(): Promise<void> {
-        await bookmarkFolder(this.app, this.sourcePath);
+        bookmarkFolder(this.app, this.sourcePath);
     }
 
     /** Shared lazy preview/image loader for normal files and root bookmark sections. */

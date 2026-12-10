@@ -37,6 +37,7 @@ export default {
     'folder_already_exists': '같은 이름의 폴더가 이미 있습니다',
     'failed_to_move_folder': '폴더를 이동하지 못했습니다',
     'reshuffle': '다시 섞기',
+    'folder_shortcuts_migrated': '이전 폴더 북마크 {count}개를 기본 폴더 북마크로 바꾸고 바로가기 노트를 휴지통으로 옮겼습니다',
     'cancel': '취소',
     'new_note': '새 노트',
     'new_folder': '새 폴더',

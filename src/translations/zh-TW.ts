@@ -37,6 +37,7 @@ export default {
     'folder_already_exists': '該位置已有同名資料夾',
     'failed_to_move_folder': '移動資料夾失敗',
     'reshuffle': '重新隨機排列',
+    'folder_shortcuts_migrated': '已將 {count} 個舊資料夾書籤轉為原生資料夾書籤，捷徑筆記已移至垃圾桶',
     'cancel': '取消',
     'new_note': '新增筆記',
     'new_folder': '新增資料夾',

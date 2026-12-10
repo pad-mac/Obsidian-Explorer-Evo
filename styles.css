@@ -29,7 +29,7 @@
 
 .workspace-leaf .ge-grid-view-container .ge-grid-container,
 .ge-grid-view-container .ge-grid-container {
-    background: var(--background-secondary);
+    background: var(--background-primary);
 }
 
 /* 行動裝置隱藏滾動條 Mobile hidden Scrollbar */
@@ -810,7 +810,7 @@
 .ge-file-filter-container {
     display: block;
     padding: 8px 10px;
-    background: var(--background-secondary);
+    background: var(--background-primary);
     border-bottom: 1px solid var(--background-modifier-border);
     flex-shrink: 0;
 }
