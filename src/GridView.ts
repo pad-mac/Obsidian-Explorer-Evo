@@ -16,6 +16,7 @@ import { showFileMoveModal } from './modal/fileMoveModal';
 import { MediaModal } from './modal/mediaModal';
 import { showNoteSettingsModal } from './modal/noteSettingsModal';
 import { showSearchModal } from './modal/searchModal';
+import { ConfirmModal } from './modal/confirmModal';
 import { FloatingAudioPlayer } from './FloatingAudioPlayer';
 import { ExplorerView, EXPLORER_VIEW_TYPE } from './ExplorerView';
 import { GridPreviewManager } from './GridPreviewManager';
@@ -28,6 +29,9 @@ import {
     getNativeBookmarkRootList,
     getBookmarkedFilePaths,
     moveNativeBookmark,
+    renameNativeBookmark,
+    removeNativeBookmark,
+    ungroupNativeBookmark,
     BOOKMARK_DRAG_MIME,
     resolveBookmarkedFile,
 } from './utils/bookmarkUtils';
@@ -89,6 +93,9 @@ interface CommandManager {
 interface AppWithCommands {
     commands?: CommandManager;
 }
+
+/** Obsidian's first menu section: bookmark items sit above a file card's file menu. */
+const BOOKMARK_MENU_SECTION = 'title';
 
 interface MenuItemWithWarning {
     setWarning: (warning: boolean) => void;
@@ -1326,7 +1333,8 @@ export class GridView extends ItemView {
         // Reordering edits the live native tree; without it (an Obsidian internals change)
         // the home stays read-only rather than editing a copy that would not persist.
         const liveRoot = getNativeBookmarkRootList(this.app);
-        const canReorder = Platform.isDesktop && liveRoot === items;
+        const canEdit = liveRoot === items;
+        const canReorder = Platform.isDesktop && canEdit;
         let renderedFiles = 0;
         let renderedActions = 0;
 
@@ -1358,6 +1366,7 @@ export class GridView extends ItemView {
                     const childLevel = groupBody.createDiv('ge-root-bookmark-level');
                     renderLevel(item.items, childLevel, groupKey, depth + 1);
                     if (canReorder) this.makeBookmarkDraggable(details, summary, item, levelItems, true);
+                    if (canEdit) this.addBookmarkContextMenu(summary, item, levelItems, title);
 
                     details.addEventListener('toggle', () => {
                         if (details.open) this.collapsedRootBookmarkGroups.delete(groupKey);
@@ -1386,6 +1395,8 @@ export class GridView extends ItemView {
                     // A bookmark's own display title (set in the Bookmarks pane) wins over the file name.
                     const fileEl = this.processFile(file, params, item.title?.trim() || undefined);
                     if (canReorder) this.makeBookmarkDraggable(fileEl, fileEl, item, levelItems, false);
+                    // File cards keep their file menu; the bookmark items are added at its top.
+                    if (canEdit) this.bookmarkMenuExtras.set(fileEl, menu => this.populateBookmarkMenu(menu, item, levelItems, file.basename));
                     renderedFiles++;
                     return;
                 }
@@ -1393,6 +1404,12 @@ export class GridView extends ItemView {
                 const actionEl = this.renderRootBookmarkAction(item, levelEl);
                 if (actionEl) {
                     if (canReorder) this.makeBookmarkDraggable(actionEl, actionEl, item, levelItems, false);
+                    if (canEdit) {
+                        const fallbackTitle = item.type === 'folder' && item.path
+                            ? item.path.split('/').pop() || item.path
+                            : item.query || item.url || '';
+                        this.addBookmarkContextMenu(actionEl, item, levelItems, fallbackTitle);
+                    }
                     renderedActions++;
                 }
             });
@@ -1417,6 +1434,81 @@ export class GridView extends ItemView {
         setIcon(iconEl, icon);
         button.createSpan({ cls: 'ge-root-recent-files-title', text: label });
         button.addEventListener('click', onClick);
+    }
+
+    /** Bookmark menu items for file cards in the root home (shown above the file menu). */
+    private bookmarkMenuExtras = new WeakMap<HTMLElement, (menu: Menu) => void>();
+
+    private addBookmarkContextMenu(el: HTMLElement, item: NativeBookmarkItem, list: NativeBookmarkItem[], fallbackTitle: string) {
+        el.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const menu = new Menu();
+            this.populateBookmarkMenu(menu, item, list, fallbackTitle);
+            menu.showAtMouseEvent(event);
+        });
+    }
+
+    /** Rename / remove a bookmark, or rename / ungroup / delete a bookmark group. */
+    private populateBookmarkMenu(menu: Menu, item: NativeBookmarkItem, list: NativeBookmarkItem[], fallbackTitle: string) {
+        const isGroup = item.type === 'group';
+        menu.addItem(menuItem => menuItem
+            .setSection(BOOKMARK_MENU_SECTION)
+            .setTitle(t(isGroup ? 'rename_bookmark_group' : 'rename_bookmark'))
+            .setIcon('pencil')
+            .onClick(() => {
+                showNameInputModal(this.app, {
+                    title: t(isGroup ? 'rename_bookmark_group' : 'rename_bookmark'),
+                    description: isGroup ? undefined : t('rename_bookmark_desc'),
+                    defaultValue: item.title?.trim() || fallbackTitle,
+                    onSubmit: (value) => {
+                        if (renameNativeBookmark(this.app, item, value)) void this.render({ keepScroll: true });
+                    },
+                });
+            }));
+
+        if (isGroup) {
+            const childCount = Array.isArray(item.items) ? item.items.length : 0;
+            if (childCount > 0) {
+                menu.addItem(menuItem => menuItem
+                    .setSection(BOOKMARK_MENU_SECTION)
+                    .setTitle(t('ungroup_bookmarks'))
+                    .setIcon('ungroup')
+                    .onClick(() => {
+                        if (ungroupNativeBookmark(this.app, item, list)) void this.render({ keepScroll: true });
+                    }));
+            }
+            menu.addItem(menuItem => {
+                menuItem
+                    .setSection(BOOKMARK_MENU_SECTION)
+                    .setTitle(t('delete_bookmark_group'))
+                    .setIcon('trash-2')
+                    .onClick(() => {
+                        const remove = () => {
+                            if (removeNativeBookmark(this.app, item, list)) void this.render({ keepScroll: true });
+                        };
+                        if (childCount === 0) {
+                            remove();
+                            return;
+                        }
+                        new ConfirmModal(
+                            this.app,
+                            t('delete_bookmark_group_confirm').replace('{name}', item.title?.trim() || fallbackTitle).replace('{count}', String(childCount)),
+                            t('delete_bookmark_group'),
+                            remove,
+                        ).open();
+                    })
+                    .setWarning(true);
+            });
+        } else {
+            menu.addItem(menuItem => menuItem
+                .setSection(BOOKMARK_MENU_SECTION)
+                .setTitle(t('remove_bookmark'))
+                .setIcon('bookmark-minus')
+                .onClick(() => {
+                    if (removeNativeBookmark(this.app, item, list)) void this.render({ keepScroll: true });
+                }));
+        }
     }
 
     /** The bookmark being dragged inside the root home, if any. */
@@ -2318,6 +2410,8 @@ export class GridView extends ItemView {
 
     private showFileContextMenu(event: MouseEvent, file: TFile, fileEl?: HTMLElement): void {
         const menu = new Menu();
+        const bookmarkExtras = fileEl ? this.bookmarkMenuExtras.get(fileEl) : undefined;
+        if (bookmarkExtras) bookmarkExtras(menu);
 
         if (fileEl) {
             const index = this.gridItems.indexOf(fileEl);

@@ -141,3 +141,35 @@ export function getBookmarkedFilePaths(app: App): Set<string> {
     walk(getNativeBookmarkItems(app));
     return paths;
 }
+
+/** Set (or, with an empty title, clear) a bookmark's display title. */
+export function renameNativeBookmark(app: App, item: NativeBookmarkItem, title: string): boolean {
+    const instance = getNativeBookmarksInstance(app);
+    if (!instance) return false;
+    const trimmed = title.trim();
+    if (trimmed) item.title = trimmed;
+    else if (item.type === 'group') return false; // a group needs a name
+    else delete item.title;
+    persistNativeBookmarks(instance);
+    return true;
+}
+
+/** Remove a bookmark (a group goes with everything in it) from `list`. */
+export function removeNativeBookmark(app: App, item: NativeBookmarkItem, list: NativeBookmarkItem[]): boolean {
+    const instance = getNativeBookmarksInstance(app);
+    const index = list.indexOf(item);
+    if (!instance || index < 0) return false;
+    list.splice(index, 1);
+    persistNativeBookmarks(instance);
+    return true;
+}
+
+/** Remove a group but keep its bookmarks: they take the group's place in `list`. */
+export function ungroupNativeBookmark(app: App, group: NativeBookmarkItem, list: NativeBookmarkItem[]): boolean {
+    const instance = getNativeBookmarksInstance(app);
+    const index = list.indexOf(group);
+    if (!instance || index < 0 || group.type !== 'group') return false;
+    list.splice(index, 1, ...(Array.isArray(group.items) ? group.items : []));
+    persistNativeBookmarks(instance);
+    return true;
+}
